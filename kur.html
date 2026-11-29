@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-pRouzbw55iPC4JG6PYt/WEhViXr2KiJLiOTXwA+I1Ck='; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; manifest-src 'self'; font-src 'self' data:; frame-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>Kilit kurma · PDF Atölyesi</title>
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="PDF Atölyesi">
+<style>:root{color-scheme:light dark;--bg:#fff;--fg:#000;--glass:rgba(255,255,255,.6);--rim:rgba(0,0,0,.16);--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--fg:#fff;--glass:rgba(255,255,255,.08);--rim:rgba(255,255,255,.3);--on:#000}}
+:root[data-theme=dark]{--bg:#000;--fg:#fff;--glass:rgba(255,255,255,.08);--rim:rgba(255,255,255,.3);--on:#000}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(24px + env(safe-area-inset-bottom,0px));background:var(--bg);color:var(--fg);font:17px/1.45 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif}
+main{width:100%;max-width:420px}
+h1{font-size:clamp(34px,10vw,44px);line-height:1.05;letter-spacing:-.035em;margin:0 0 6px}
+p{margin:0 0 14px}small{display:block;font-size:14px;line-height:1.4;margin:0 0 14px}
+form,.kutu{background:var(--glass);border:1px solid var(--rim);border-radius:30px;padding:20px;margin-top:20px;box-shadow:inset 0 1px 0 var(--rim),0 20px 50px rgba(0,0,0,.18);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
+label{display:block;font-weight:600;font-size:15px;margin:0 0 14px}
+input[type=text],input[type=password],textarea{display:block;width:100%;margin-top:6px;padding:14px 16px;border-radius:16px;border:1px solid var(--rim);background:var(--bg);color:var(--fg);font:inherit;font-weight:400}
+textarea{font:13px/1.4 ui-monospace,Menlo,monospace;min-height:130px;resize:vertical;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+button{display:block;width:100%;padding:15px;border-radius:99px;border:1px solid var(--fg);font:600 17px/1.2 -apple-system,BlinkMacSystemFont,Inter,system-ui,sans-serif;background:var(--fg);color:var(--on);cursor:pointer;margin-top:6px}
+button.soft{background:transparent;color:var(--fg);border-color:var(--rim);margin-top:10px}
+button:disabled{opacity:.45;cursor:default}
+.goster{display:flex;gap:10px;align-items:center;font-weight:400}.goster input{width:20px;height:20px;accent-color:var(--fg)}
+#durum{min-height:1.45em;margin:12px 0 0;font-weight:600;text-align:center}
+</style>
+</head>
+<body>
+<main>
+<h1>Kilidini kur.</h1>
+<p>Kullanıcı adını ve şifreni burada, kendi cihazında belirle. Şifren hiçbir yere gönderilmez.</p>
+<form id="form" autocomplete="on">
+<label>Kullanıcı adı<input id="ad" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+<label>Şifre (en az 14 karakter)<input id="s1" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+<label>Şifre (tekrar)<input id="s2" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+<label class="goster"><input id="goster" type="checkbox">Şifreyi göster</label>
+<small>Şifreni unutursan geri getirilemez. Güçlü şifre öner düğmesini kullanıp iPhone’daki Parolalar uygulamasına kaydetmeni öneririm.</small>
+<button type="button" id="oner" class="soft">Güçlü şifre öner</button>
+<button id="yap">Kilit kodunu oluştur</button>
+</form>
+<div class="kutu" id="sonuc" hidden>
+<label>Kilit kodu<textarea id="kod" readonly></textarea></label>
+<button type="button" id="kopya">Kodu kopyala</button>
+<small style="margin-top:14px">Bu kodu sohbete yapıştır. İçinde şifren yazmaz; yine de şifreni asla sohbete yazma.</small>
+</div>
+<p id="durum" role="status"></p>
+</main>
+<script>// Kur sayfası ve giriş kapısının ortak şifreleme işlevleri
+const metin=new TextEncoder();
+const b64=u=>{ u=new Uint8Array(u); let s=''; for(let i=0;i<u.length;i+=32768) s+=String.fromCharCode(...u.subarray(i,i+32768)); return btoa(s); };
+const unb64=t=>{ const s=atob(t), u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; };
+const adDuzelt=a=>a.normalize('NFKC').trim().toLocaleLowerCase('tr-TR');
+const EGRI={name:'ECDH',namedCurve:'P-256'};
+// kullanıcı adı ve şifreden anahtar: PBKDF2-SHA256, çok turlu (deneme yanılmayı yavaşlatır)
+async function sifreAnahtari(ad,sifre,tuz,tur,is){
+  const ham=await crypto.subtle.importKey('raw',metin.encode(adDuzelt(ad)+'\u0000'+sifre.normalize('NFKC')),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:tuz,iterations:tur},ham,{name:'AES-GCM',length:256},false,[is]);
+}
+// özel anahtarı ad ve şifreyle açar; yanlışsa hata verir
+async function ozelAnahtar(kilit,ad,sifre){
+  const k=await sifreAnahtari(ad,sifre,unb64(kilit.tuz),kilit.tur,'decrypt');
+  return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(kilit.iv),additionalData:unb64(kilit.acik)},k,unb64(kilit.ozel)));
+}
+(()=>{
+const $=id=>document.getElementById(id), TUR=1000000;
+const durum=t=>{ $('durum').textContent=t; };
+if(window.top!==window){ document.body.textContent='Bu sayfa başka bir sitenin içinde açılamaz.'; return; }
+function kural(ad,s){
+  if(adDuzelt(ad).length<3) return 'Kullanıcı adı en az 3 karakter olmalı.';
+  if(s.length<14) return 'Şifre en az 14 karakter olmalı.';
+  if(new Set(s.toLocaleLowerCase('tr-TR')).size<8) return 'Şifrede aynı karakterler çok tekrar ediyor.';
+  if(adDuzelt(s).includes(adDuzelt(ad))) return 'Şifre kullanıcı adını içermemeli.';
+  if(/123456|234567|abcdef|qwerty|asdfgh|password|parola|sifre|şifre/i.test(s)) return 'Şifrede kolay tahmin edilen bir dizi var.';
+  return '';
+}
+// 32 harf ve rakam (karışanlar çıkarıldı): 20 karakter yaklaşık 100 bit
+function oner(){
+  const harf='abcdefghjkmnpqrstuvwxyz23456789', sinir=256-256%harf.length; let s='';
+  while(s.length<20){ const b=crypto.getRandomValues(new Uint8Array(1))[0]; if(b<sinir) s+=harf[b%harf.length]; }
+  return s.match(/.{5}/g).join('-');
+}
+$('goster').onchange=()=>{ for(const i of ['s1','s2']) $(i).type=$('goster').checked?'text':'password'; };
+$('oner').onclick=()=>{ const s=oner(); $('s1').value=$('s2').value=s; $('goster').checked=true; $('goster').onchange(); durum('Şifre hazır. Şimdi Parolalar uygulamasına veya kâğıda kaydet.'); };
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  const ad=$('ad').value, s=$('s1').value, sorun=kural(ad,s)||(s!==$('s2').value?'İki şifre aynı değil.':'');
+  if(sorun){ durum(sorun); return; }
+  $('yap').disabled=true; durum('Kilit hazırlanıyor, birkaç saniye sürebilir…');
+  try{
+    const cift=await crypto.subtle.generateKey(EGRI,true,['deriveBits']);
+    const ozel=await crypto.subtle.exportKey('pkcs8',cift.privateKey), acik=new Uint8Array(await crypto.subtle.exportKey('raw',cift.publicKey));
+    const tuz=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12));
+    const k=await sifreAnahtari(ad,s,tuz,TUR,'encrypt');
+    const sakli=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:acik},k,ozel);
+    const kilit={v:1,tur:TUR,tuz:b64(tuz),iv:b64(iv),ozel:b64(sakli),acik:b64(acik)};
+    await ozelAnahtar(kilit,ad,s); // kendi kendini dener
+    $('kod').value='PDFA-KILIT:'+btoa(JSON.stringify(kilit));
+    $('sonuc').hidden=false; durum('Kilit kodu hazır.'); $('sonuc').scrollIntoView({behavior:'smooth'});
+  }catch(err){ durum('Kilit oluşturulamadı. Tarayıcını güncelleyip tekrar dene.'); }
+  $('yap').disabled=false;
+};
+$('kopya').onclick=async()=>{ try{ await navigator.clipboard.writeText($('kod').value); durum('Kod kopyalandı.'); }catch(e){ $('kod').select(); durum('Kodu seçtim, elle kopyala.'); } };
+})();
+</script>
+</body>
+</html>

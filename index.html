@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PDF Atölyesi</title>
 <meta name="description" content="Ders sayfalarını PDF’e çevir, yanlışlarını tekrar et, haftalık programını ve sınava hazırlığını takip et. Dosyaların cihazında işlenir.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-npkEs/bo6DOEaZdUJYmz7uqqLB1DDGAVGOBNTEWn9vM=' 'sha256-VeNXEugySM19R5lrEHk/hH9Vo4hsthbffxjdSJKVzVw=' 'sha256-aAyW70EYCO0SM4x4fL+pfgScy5bBj4cpAXwMBFPnH+8='; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; manifest-src 'self'; font-src 'self' data:; frame-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="canonical" href="https://xizarf.github.io/pdf-atolyesi/">
 <meta property="og:type" content="website">
@@ -466,6 +466,7 @@ html[data-locked] body>*:not(#lock){visibility:hidden}
 <section id="panel10" hidden>
 <header><h1>Ayarlar.<span>Senin düzenin.</span></h1><p>Kilit, depolama, gizlilik ve yardım.</p></header>
 <div class="cards">
+<div class="card glass" id="outcard" hidden><h2>Oturum</h2><p>Kullanıcı adı ve şifreyle giriş yaptın. 30 dakikadan uzun ayrı kalırsan site yeniden giriş ister.</p><button id="signout" class="main">Çıkış yap</button><p class="hint">Giriş, siteyi başkasının açmasını engeller. Bu cihazdaki kayıtlar ayrıca şifrelenmez; cihazını kilitli tut.</p></div>
 <div class="card glass" id="lockcard"><h2>Uygulama kilidi</h2><p id="lkstate"></p>
 <input id="lkold" class="field pin" type="password" inputmode="numeric" maxlength="8" placeholder="Şimdiki şifre" aria-label="Şimdiki şifre" autocomplete="off">
 <input id="lknew" class="field pin" type="password" inputmode="numeric" maxlength="8" placeholder="Yeni şifre (4-8 rakam)" aria-label="Yeni şifre, 4-8 rakam" autocomplete="off">
@@ -3146,6 +3147,12 @@ $('theme').onclick=()=>{
 };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeApply);
 themeApply();
+
+// ================= Giriş oturumu (yalnızca kilitli sitede) =================
+if(typeof window.siteCikis==='function'){
+  $('outcard').hidden=false;
+  $('signout').onclick=async()=>{ if(busy) return; saveDraft(true); await draftChain; window.siteCikis(); };
+}
 
 // ================= Ayarlar: uygulama kilidi =================
 const LOCK_KEY='pdf-atolyesi-kilit';
