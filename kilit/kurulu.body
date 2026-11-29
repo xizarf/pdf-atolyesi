@@ -1,0 +1,6 @@
+<h1>Kilit zaten kurulu.</h1>
+<p>Siteye girmek için aşağıdaki düğmeyi kullan.</p>
+<a class="dugme" href="./">Giriş yap</a>
+<details>
+<summary>Şifremi değiştirmek veya yeni kilit kurmak istiyorum</summary>
+<p style="margin-top:14px">Burada yeni kod oluşturmak sitedeki şifreni <b>değiştirmez</b>. Yeni kod sohbete gönderilip yayınlanana kadar eski şifren geçerlidir. Kayıtlı eski şifrenin üzerine yazma.</p>
