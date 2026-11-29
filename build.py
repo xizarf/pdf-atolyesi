@@ -151,7 +151,7 @@ else:
     page=kilit_sayfasi('PDF Atölyesi',open('kilit/kapi.body').read(),kapi_kod,'<script type="application/json" id="kutu">'+json.dumps(kutu)+'</script>\n')
     page=kural_koy(page,[kapi_kod]+uygulama_kodlari)
 open('site/index.html','w').write(page)
-json.dump({"name":"PDF Atölyesi","short_name":"PDF Atölyesi","description":ABOUT,"lang":"tr","categories":["education","productivity"],"start_url":"./","scope":"./","display":"standalone","background_color":"#000000","theme_color":"#000000","icons":[{"src":"icon.png","sizes":"180x180","type":"image/png"},{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},open('site/manifest.webmanifest','w'),ensure_ascii=False)
+json.dump({"name":"PDF Atölyesi","short_name":"PDF Atölyesi","description":ABOUT,"lang":"tr","categories":["education","productivity"],"start_url":"./","scope":"./","display":"standalone","background_color":"#ffffff","theme_color":"#ffffff","icons":[{"src":"icon.png","sizes":"180x180","type":"image/png"},{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},open('site/manifest.webmanifest','w'),ensure_ascii=False)
 ver=hashlib.sha256(page.encode()).hexdigest()[:10]
 open('site/sw.js','w').write("""// Önce internetten dener, bağlantı yoksa saklanan kopyayı verir.
 const CACHE='pdf-atolyesi-%s', FILES=['./','index.html','icon.png','manifest.webmanifest'];

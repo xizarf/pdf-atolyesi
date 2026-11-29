@@ -18,3 +18,14 @@ button:disabled{opacity:.45;cursor:default}
 #durum{min-height:1.45em;margin:12px 0 0;font-weight:600;text-align:center}
 a.dugme{display:block;text-align:center;padding:16px;border-radius:99px;background:var(--fg);color:var(--on);font-weight:600;text-decoration:none;margin-top:20px}
 summary{cursor:pointer;margin-top:28px;padding:10px 0;text-align:center;text-decoration:underline;font-size:15px}
+/* kareli defter teması */
+:root{--bg:#fff;--fg:#10172A;--glass:#fff;--rim:#10172A;--on:#fff;--ink:#1B3A8C;--grid:#E1E9F4}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0D1424;--fg:#E9EEF8;--glass:#121B2F;--rim:#9FB0D0;--on:#0D1424;--ink:#8EB0FF;--grid:#172139}}
+:root[data-theme=dark]{--bg:#0D1424;--fg:#E9EEF8;--glass:#121B2F;--rim:#9FB0D0;--on:#0D1424;--ink:#8EB0FF;--grid:#172139}
+body{background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
+form,.kutu{border:1.5px solid var(--rim);border-radius:18px;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+input[type=text],input[type=password],textarea{border:1.5px solid var(--rim);border-radius:12px;opacity:1}
+button,a.dugme{border-radius:12px;background:var(--ink);border-color:var(--ink);color:var(--on)}
+button.soft{background:transparent;color:var(--ink);border-color:var(--ink)}
+.goster input{accent-color:var(--ink)}
+:focus-visible{outline-color:var(--ink)}
