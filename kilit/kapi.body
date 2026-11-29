@@ -6,6 +6,8 @@
 <label>Kullanıcı adı<input id="ad" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
 <label>Şifre<input id="sifre" name="password" type="password" autocomplete="current-password" required></label>
 <label class="goster"><input id="goster" type="checkbox">Şifreyi göster</label>
+<label class="goster"><input id="hatirla" type="checkbox" checked>Beni hatırla</label>
+<small>Bu cihazda 30 gün boyunca şifre sorulmaz. Başkasıyla paylaştığın cihazda işareti kaldır.</small>
 <button id="gir">Giriş yap</button>
 </form>
 <p id="durum" role="status"></p>
