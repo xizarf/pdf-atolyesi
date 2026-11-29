@@ -90,12 +90,59 @@ open('site/404.html','w').write("""<!doctype html>
 <body><main><h1>Bu sayfa yok.</h1><p>Adres yanlış yazılmış veya sayfa kaldırılmış olabilir.</p><a href="%s">Ana sayfaya dön</a></main></body></html>
 """ % BASE)
 
+# ---- Güvenlik ve giriş kilidi ----
+import re, base64, hashlib
+def parmak_izi(kod): return "'sha256-"+base64.b64encode(hashlib.sha256(kod.encode()).digest()).decode()+"'"
+def betikler(html): return re.findall(r'<script>(.*?)</script>',html,re.S)
+# tarayıcı yalnızca parmak izi burada yazılı betikleri çalıştırır; dışarıya bağlantı kuramaz
+def kural(kodlar):
+    return ("default-src 'none'; script-src 'self' "+' '.join(parmak_izi(k) for k in kodlar)+"; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: data:; "
+            "connect-src 'self' blob: data:; worker-src 'self' blob:; manifest-src 'self'; font-src 'self' data:; frame-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'")
+def kural_koy(html,kodlar):
+    yeni,n=re.subn(r'(<meta http-equiv="Content-Security-Policy" content=")[^"]*(">)',lambda m:m.group(1)+kural(kodlar)+m.group(2),html)
+    assert n==1; return yeni
+def kilit_sayfasi(baslik,govde,kod,ek=''):
+    stil=open('kilit/stil.css').read()
+    return ('<!doctype html>\n<html lang="tr">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
+      '<meta http-equiv="Content-Security-Policy" content="">\n<meta name="referrer" content="no-referrer">\n<meta name="robots" content="noindex,nofollow">\n'
+      '<title>'+baslik+'</title>\n<link rel="apple-touch-icon" href="icon.png">\n<link rel="icon" href="icon.png">\n<link rel="manifest" href="manifest.webmanifest">\n'
+      '<meta name="apple-mobile-web-app-title" content="PDF Atölyesi">\n<style>'+stil+'</style>\n</head>\n<body>\n'+govde+ek+'<script>'+kod+'</script>\n</body>\n</html>\n')
+ortak=open('kilit/ortak.js').read()
+# kilit kurma sayfası
+kur_kod=ortak+open('kilit/kur.js').read()
+open('site/kur.html','w').write(kural_koy(kilit_sayfasi('Kilit kurma · PDF Atölyesi',open('kilit/kur.body').read(),kur_kod),[kur_kod]))
+
 # Çevrimdışı kullanım (yalnızca bağımsız sitede)
 import json, hashlib
 page=open('site/index.html').read()
 page=page.replace('<link rel="icon" href="icon.png">','<link rel="icon" href="icon.png">\n<link rel="manifest" href="manifest.webmanifest">')
 reg="""<script>if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>"""
-page=page.replace('\n</body>\n</html>\n',reg+'\n</body>\n</html>\n')
+KILIT=os.environ.get('KILIT','kilit.txt')
+if not os.path.exists(KILIT):
+    page=page.replace('\n</body>\n</html>\n',reg+'\n</body>\n</html>\n')
+    page=kural_koy(page,betikler(page))
+else:
+    # kilitli yayın: uygulamanın tamamı şifrelenir, yalnızca giriş kapısı açık kalır
+    import json
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives import hashes, serialization
+    ham=open(KILIT).read().strip(); assert ham.startswith('PDFA-KILIT:'),'kilit kodu tanınmadı'
+    kilit=json.loads(base64.b64decode(ham.split(':',1)[1]))
+    assert kilit['v']==1 and kilit['tur']>=600000,'kilit kodu zayıf veya eski'
+    uygulama_kodlari=betikler(page)
+    # kural giriş kapısında kalır; açılan sayfada ikinci kez yazılmaz
+    ic,adet=re.subn(r'<meta http-equiv="Content-Security-Policy"[^>]*>\n?','',page); assert adet==1
+    acik=ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(),base64.b64decode(kilit['acik']))
+    gecici=ec.generate_private_key(ec.SECP256R1())
+    gecici_acik=gecici.public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
+    anahtar=HKDF(algorithm=hashes.SHA256(),length=32,salt=gecici_acik,info=b'pdfatolyesi-icerik-v1').derive(gecici.exchange(ec.ECDH(),acik))
+    iv=os.urandom(12); b=lambda x:base64.b64encode(x).decode()
+    kutu={'kilit':kilit,'gecici':b(gecici_acik),'iv':b(iv),'veri':b(AESGCM(anahtar).encrypt(iv,ic.encode(),None))}
+    kapi_kod='(()=>{\n'+ortak+open('kilit/kapi.js').read()+'\n})();' # kapının adları uygulamayla çakışmasın
+    page=kilit_sayfasi('PDF Atölyesi',open('kilit/kapi.body').read(),kapi_kod,'<script type="application/json" id="kutu">'+json.dumps(kutu)+'</script>\n')
+    page=kural_koy(page,[kapi_kod]+uygulama_kodlari)
 open('site/index.html','w').write(page)
 json.dump({"name":"PDF Atölyesi","short_name":"PDF Atölyesi","description":ABOUT,"lang":"tr","categories":["education","productivity"],"start_url":"./","scope":"./","display":"standalone","background_color":"#000000","theme_color":"#000000","icons":[{"src":"icon.png","sizes":"180x180","type":"image/png"},{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]},open('site/manifest.webmanifest','w'),ensure_ascii=False)
 ver=hashlib.sha256(page.encode()).hexdigest()[:10]

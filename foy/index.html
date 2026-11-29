@@ -437,6 +437,7 @@ html[data-locked] body>*:not(#lock){visibility:hidden}
 <section id="panel10" hidden>
 <header><h1>Ayarlar.<span>Senin düzenin.</span></h1><p>Kilit, depolama, gizlilik ve yardım.</p></header>
 <div class="cards">
+<div class="card glass" id="outcard" hidden><h2>Oturum</h2><p>Kullanıcı adı ve şifreyle giriş yaptın. 30 dakikadan uzun ayrı kalırsan site yeniden giriş ister.</p><button id="signout" class="main">Çıkış yap</button><p class="hint">Giriş, siteyi başkasının açmasını engeller. Bu cihazdaki kayıtlar ayrıca şifrelenmez; cihazını kilitli tut.</p></div>
 <div class="card glass" id="lockcard"><h2>Uygulama kilidi</h2><p id="lkstate"></p>
 <input id="lkold" class="field pin" type="password" inputmode="numeric" maxlength="8" placeholder="Şimdiki şifre" aria-label="Şimdiki şifre" autocomplete="off">
 <input id="lknew" class="field pin" type="password" inputmode="numeric" maxlength="8" placeholder="Yeni şifre (4-8 rakam)" aria-label="Yeni şifre, 4-8 rakam" autocomplete="off">
@@ -3095,6 +3096,12 @@ $('theme').onclick=()=>{
 };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeApply);
 themeApply();
+
+// ================= Giriş oturumu (yalnızca kilitli sitede) =================
+if(typeof window.siteCikis==='function'){
+  $('outcard').hidden=false;
+  $('signout').onclick=async()=>{ if(busy) return; saveDraft(true); await draftChain; window.siteCikis(); };
+}
 
 // ================= Ayarlar: uygulama kilidi =================
 const LOCK_KEY='pdf-atolyesi-kilit';

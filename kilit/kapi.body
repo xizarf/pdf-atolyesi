@@ -1,0 +1,12 @@
+<noscript><main><p>PDF Atölyesi’nin çalışması için tarayıcında JavaScript açık olmalı.</p></main></noscript>
+<main id="ana" hidden>
+<h1>PDF Atölyesi</h1>
+<p>Devam etmek için giriş yap.</p>
+<form id="form" method="post" autocomplete="on">
+<label>Kullanıcı adı<input id="ad" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+<label>Şifre<input id="sifre" name="password" type="password" autocomplete="current-password" required></label>
+<label class="goster"><input id="goster" type="checkbox">Şifreyi göster</label>
+<button id="gir">Giriş yap</button>
+</form>
+<p id="durum" role="status"></p>
+</main>

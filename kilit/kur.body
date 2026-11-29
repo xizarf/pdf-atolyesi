@@ -1,0 +1,19 @@
+<main>
+<h1>Kilidini kur.</h1>
+<p>Kullanıcı adını ve şifreni burada, kendi cihazında belirle. Şifren hiçbir yere gönderilmez.</p>
+<form id="form" autocomplete="on">
+<label>Kullanıcı adı<input id="ad" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+<label>Şifre (en az 14 karakter)<input id="s1" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+<label>Şifre (tekrar)<input id="s2" type="password" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+<label class="goster"><input id="goster" type="checkbox">Şifreyi göster</label>
+<small>Şifreni unutursan geri getirilemez. Güçlü şifre öner düğmesini kullanıp iPhone’daki Parolalar uygulamasına kaydetmeni öneririm.</small>
+<button type="button" id="oner" class="soft">Güçlü şifre öner</button>
+<button id="yap">Kilit kodunu oluştur</button>
+</form>
+<div class="kutu" id="sonuc" hidden>
+<label>Kilit kodu<textarea id="kod" readonly></textarea></label>
+<button type="button" id="kopya">Kodu kopyala</button>
+<small style="margin-top:14px">Bu kodu sohbete yapıştır. İçinde şifren yazmaz; yine de şifreni asla sohbete yazma.</small>
+</div>
+<p id="durum" role="status"></p>
+</main>
