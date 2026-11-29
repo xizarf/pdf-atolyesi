@@ -144,7 +144,9 @@ else:
     gecici_acik=gecici.public_key().public_bytes(serialization.Encoding.X962,serialization.PublicFormat.UncompressedPoint)
     anahtar=HKDF(algorithm=hashes.SHA256(),length=32,salt=gecici_acik,info=b'pdfatolyesi-icerik-v1').derive(gecici.exchange(ec.ECDH(),acik))
     iv=os.urandom(12); b=lambda x:base64.b64encode(x).decode()
-    kutu={'kilit':kilit,'gecici':b(gecici_acik),'iv':b(iv),'veri':b(AESGCM(anahtar).encrypt(iv,ic.encode(),None))}
+    import gzip
+    # şifreli veri sıkışmaz: önce sıkıştırılır, sonra şifrelenir (indirme yaklaşık 3 kat küçülür)
+    kutu={'kilit':kilit,'gecici':b(gecici_acik),'iv':b(iv),'z':'gzip','veri':b(AESGCM(anahtar).encrypt(iv,gzip.compress(ic.encode(),9,mtime=0),None))}
     kapi_kod='(()=>{\n'+ortak+open('kilit/kapi.js').read()+'\n})();' # kapının adları uygulamayla çakışmasın
     page=kilit_sayfasi('PDF Atölyesi',open('kilit/kapi.body').read(),kapi_kod,'<script type="application/json" id="kutu">'+json.dumps(kutu)+'</script>\n')
     page=kural_koy(page,[kapi_kod]+uygulama_kodlari)

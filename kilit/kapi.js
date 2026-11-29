@@ -14,7 +14,9 @@ async function icerik(ozel){
   const ortak=await crypto.subtle.deriveBits({name:'ECDH',public:gecici},benim,256);
   const ham=await crypto.subtle.importKey('raw',ortak,'HKDF',false,['deriveKey']);
   const k=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:unb64(kutu.gecici),info:metin.encode('pdfatolyesi-icerik-v1')},ham,{name:'AES-GCM',length:256},false,['decrypt']);
-  return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(kutu.iv)},k,unb64(kutu.veri)));
+  const acik=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(kutu.iv)},k,unb64(kutu.veri));
+  if(kutu.z!=='gzip') return new TextDecoder().decode(acik);
+  return new Response(new Blob([acik]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 }
 function ac(sayfa,ozel){
   const sakla=()=>yaz(OTURUM,{k:ozel,t:Date.now()});
@@ -49,7 +51,7 @@ $('form').onsubmit=async e=>{
   try{ ac(await icerik(ozel),b64(ozel)); }catch(err){ durum('Site açılamadı. Sayfayı yenileyip tekrar dene.'); $('gir').disabled=false; }
 };
 (async()=>{
-  if(!window.crypto||!crypto.subtle){ durum('Bu tarayıcı güvenli girişi desteklemiyor.'); return; }
+  if(!window.crypto||!crypto.subtle||!window.DecompressionStream){ durum('Bu tarayıcı güvenli girişi desteklemiyor. iPhone’unu güncelleyip tekrar dene.'); return; }
   const o=oku(OTURUM);
   if(o&&Date.now()-o.t<BEKLE){ try{ ac(await icerik(unb64(o.k)),o.k); return; }catch(e){} }
   yaz(OTURUM,null); $('ana').hidden=false; say();
