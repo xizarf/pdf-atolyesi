@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>PDF Atölyesi</title>
 <meta name="description" content="Ders sayfalarını PDF’e çevir, yanlışlarını tekrar et, haftalık programını ve sınava hazırlığını takip et. Dosyaların cihazında işlenir.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: data:; connect-src 'self' blob: data:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: data:; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="canonical" href="https://xizarf.github.io/pdf-atolyesi/">
 <meta property="og:type" content="website">
@@ -633,6 +633,7 @@ html[data-locked] body>*:not(#lock){visibility:hidden}
 <div class="acts"><button id="ok" class="main">Kaydet</button><button id="mode" class="glass" style="grid-column:1/-1">Köşelerden ayarla</button><button id="all" class="glass">Tümüne uygula</button><button id="full" class="glass">Kırpma</button><button id="cancel" class="glass">Vazgeç</button></div>
 </div>
 <script>
+const SELF_SRC=document.currentScript?document.currentScript.textContent:'';
 function saveFile({filename,data}){
   return new Promise((ok,no)=>{
     const types={pdf:'application/pdf',zip:'application/zip',json:'application/json',png:'image/png'};
@@ -654,6 +655,7 @@ function saveFile({filename,data}){
 }
 
 // Beyaz sayfayı bulur. Dönüş: [sol, üst, sağ, alt] (0-1 arası), bulunamazsa null.
+//<isci>
 function detect(d, W, H) {
   const white = i => { const r=d[i],g=d[i+1],b=d[i+2]; return Math.min(r,g,b)>232 && Math.max(r,g,b)-Math.min(r,g,b)<14; };
   let best=[0,0], start=-1, last=-1;
@@ -943,6 +945,7 @@ function flatten(cv){
   g.putImageData(im,0,0); return cv;
 }
 
+//</isci>
 const $=id=>document.getElementById(id);
 let items=[], busy=false, editing=null, draft=null, editImg=null, downloads=null, ready=false;
 const dl = Promise.resolve({save:saveFile});
@@ -953,6 +956,7 @@ function load(file){ return new Promise((ok,no)=>{ const url=URL.createObjectURL
 
 // Büyük fotoğraf bir kez küçültülür; kırpma bulma, önizleme ve netlik bu kopyadan yapılır.
 // PDF, kırpma düzenleyici ve soru seçme yine asıl fotoğrafı kullanır.
+//<isci>
 const SMALL=1600;
 async function loadSmall(file){
   const img=await load(file), W=img.naturalWidth, H=img.naturalHeight, k=Math.min(1,SMALL/Math.max(W,H));
@@ -982,6 +986,7 @@ function autoCrop(img){
 }
 const copyCrop=c=>c.q?{q:c.q.map(p=>p.slice())}:c.slice();
 
+//</isci>
 function say(t){ $('status').textContent=t; }
 function update(){
   $('make').disabled = busy || !items.length || !downloads;
@@ -1012,15 +1017,13 @@ function move(i,d){ [items[i],items[i+d]]=[items[i+d],items[i]]; render(); }
 $('file').onchange=$('camera').onchange=async e=>{
   const files=[...e.target.files]; e.target.value=''; if(!files.length||busy) return;
   busy=true; render(); let failed=0; const started=Date.now();
-  for (let i=0;i<files.length;i++){
-    const left=i>2?Math.ceil((Date.now()-started)/i*(files.length-i)/1000):0;
-    say('Kırpılıyor: '+(i+1)+' / '+files.length+(left>3?' · yaklaşık '+(left<90?left+' sn':Math.round(left/60)+' dk')+' kaldı':''));
-    await sleep();
-    try { const img=await loadSmall(files[i]), c=autoCrop(img);
-      const it={file:files[i], crop:c||[0,0,1,1], found:!!c&&!c.unsure, rot:0, marks:[]}; it.thumb=makeThumb(img,it); drop(img); items.push(it); render();
-    } catch(err){ failed++; }
-    await new Promise(r=>setTimeout(r));
-  }
+  const progress=i=>{ const left=i>2?Math.ceil((Date.now()-started)/i*(files.length-i)/1000):0;
+    say('Kırpılıyor: '+Math.min(i+1,files.length)+' / '+files.length+(left>3?' · yaklaşık '+(left<90?left+' sn':Math.round(left/60)+' dk')+' kaldı':'')); };
+  progress(0); await sleep();
+  await inOrder(files.length,i=>newItem(files[i]),async(i,it,err)=>{
+    if(it){ items.push(it); render(); } else failed++;
+    progress(i+1); await new Promise(r=>setTimeout(r));
+  });
   busy=false; say(items.length+' görüntü hazır.'+(failed?' '+failed+' dosya okunamadı.':'')); render();
 };
 
@@ -1074,11 +1077,13 @@ $('ok').onclick=async()=>{ const it=editing, d=draft; if(!it) return; const had=
   $('ok').disabled=false; if(editing!==it) return; setCrop(it,d); it.thumb=makeThumb(small,it); drop(small); if(had&&!editing.marks.length) say('Kırpma değişti, bu sayfadaki çizimler silindi.'); close(); render(); };
 $('all').onclick=async()=>{
   const c=copyCrop(draft); close(); busy=true; render(); say('Kırpma uygulanıyor…'); let failed=0;
-  for (const it of items) try { const img=await loadSmall(it.file); setCrop(it,c); it.thumb=makeThumb(img,it); drop(img); await sleep(); } catch(e){ failed++; }
+  const list=items.slice();
+  await inOrder(list.length,i=>{ setCrop(list[i],c); return freshThumb(list[i]); },async(i,v,err)=>{ if(err) failed++; await sleep(); });
   busy=false; say(failed?failed+' görüntüye uygulanamadı.':'Kırpma tümüne uygulandı.'); render();
 };
 
 // 2 kata kadar büyütür, yazıları netleştirir ve zemini beyazlatır.
+//<isci>
 function enhance(src){
   const k=Math.max(1,Math.min(2,2400/src.width)), cv=document.createElement('canvas');
   cv.width=Math.round(src.width*k); cv.height=Math.round(src.height*k);
@@ -1105,6 +1110,7 @@ function enhance(src){
   g.putImageData(im,0,0); return cv;
 }
 
+//</isci>
 function fileName(){ return cleanName($('name').value,'foy'); }
 function cleanName(v,fallback){
   const n=v.replace(/[\\\/:*?"<>|\x00-\x1f]/g,' ').replace(/\.pdf\s*$/i,'').replace(/\s+/g,' ').trim().replace(/^\.+/,'');
@@ -1601,6 +1607,7 @@ dl.then(()=>{ vupdate(); if(!downloads) vsay('Bu görünümde dosya kaydedilemiy
 const sleep=()=>new Promise(r=>setTimeout(r,16));
 const QUALITY={small:{w:1100,q:.72},mid:{w:1700,q:.86},high:{w:2400,q:.94}};
 const opt=()=>({hq:$('hq').checked,filter:$('filter').value,layout:$('layout').value,cover:$('cover').checked,nums:$('nums').checked,quality:QUALITY[$('quality').value]});
+//<isci>
 function applyFilter(cv,mode){
   if(mode==='color') return cv;
   const g=cv.getContext('2d'), im=g.getImageData(0,0,cv.width,cv.height), d=im.data;
@@ -1943,6 +1950,111 @@ function blurOf(img,it){
   const x0=Math.min(...xs), x1=Math.max(...xs), y0=Math.min(...ys), y1=Math.max(...ys), in_=c.q?.1:0;
   const part=cut(img,[x0+(x1-x0)*in_,y0+(y1-y0)*in_,x1-(x1-x0)*in_,y1-(y1-y0)*in_],1200), v=isBlurry(part); drop(part); return v;
 }
+//</isci>
+// ---- Arka plan yardımcıları: sayfalar ekranı dondurmadan, birkaçı aynı anda işlenir ----
+// Yardımcı açılamaz veya takılırsa iş eskisi gibi ana sayfada yapılır.
+const TOUCH=navigator.maxTouchPoints>1;
+const POOL_SIZE=Math.max(1,Math.min(TOUCH?2:3,navigator.hardwareConcurrency||2)); // telefonda bellek taşmasın
+const pool={workers:[],idle:[],queue:[],jobs:new Map(),next:0,off:false,timer:0,code:null};
+function workerCode(){
+  const open_='//<'+'isci>', close_='//</'+'isci>';
+  const parts=SELF_SRC.split(open_).slice(1).map(p=>p.split(close_)[0]);
+  if(!parts.length) throw new Error('yardımcı kodu yok');
+  return "self.document={createElement:()=>new OffscreenCanvas(1,1)};\n"+parts.join('\n')+`
+onmessage=e=>{ const {id,type,bmp,it,o}=e.data;
+  try{
+    bmp.naturalWidth=bmp.width; bmp.naturalHeight=bmp.height;
+    if(type==='add'){
+      const c=autoCrop(bmp), crop=c||[0,0,1,1], page={crop,rot:0,marks:[]};
+      const blur=blurOf(bmp,page), th=processPage(bmp,page,{...o,maxW:360,marks:false}).transferToImageBitmap();
+      bmp.close(); postMessage({id,crop,found:!!c&&!c.unsure,blur,th},[th]);
+    }else{
+      const cv=processPage(bmp,it,{...o,marks:false}); bmp.close();
+      if(o.jpg){ const w=cv.width, h=cv.height; // sayfa olduğu gibi PDF'e girecekse sıkıştırma da burada yapılır
+        cv.convertToBlob({type:'image/jpeg',quality:o.jpg}).then(b=>b.arrayBuffer()).then(buf=>postMessage({id,jpg:new Uint8Array(buf),w,h},[buf]),err=>postMessage({id,error:String(err)})); }
+      else{ const out=cv.transferToImageBitmap(); postMessage({id,out},[out]); }
+    }
+  }catch(err){ postMessage({id,error:String(err&&err.message||err)}); }
+};`;
+}
+function poolStop(forGood){
+  for(const w of pool.workers) w.terminate();
+  pool.workers=[]; pool.idle=[]; if(forGood) pool.off=true;
+  const waiting=[...pool.jobs.values(),...pool.queue]; pool.jobs.clear(); pool.queue=[];
+  for(const j of waiting){ clearTimeout(j.timer); j.no(new Error('yardımcı durdu')); }
+}
+function poolPump(){
+  while(pool.queue.length){
+    let w=pool.idle.pop();
+    if(!w){
+      if(pool.workers.length>=POOL_SIZE) return;
+      try{
+        if(!pool.code) pool.code=URL.createObjectURL(new Blob([workerCode()],{type:'text/javascript'}));
+        w=new Worker(pool.code);
+      }catch(e){ poolStop(true); return; }
+      pool.workers.push(w);
+      w.onerror=e=>{ e.preventDefault(); poolStop(true); };
+      w.onmessage=e=>{ const j=pool.jobs.get(e.data.id); if(!j) return; pool.jobs.delete(e.data.id); clearTimeout(j.timer); pool.idle.push(j.w);
+        if(e.data.error){ pool.failed=e.data.error; j.no(new Error(e.data.error)); } else j.ok(e.data);
+        poolPump(); poolRest(); };
+    }
+    const j=pool.queue.shift(); j.w=w; pool.jobs.set(j.msg.id,j);
+    j.timer=setTimeout(()=>poolStop(true),90000);
+    try{ w.postMessage(j.msg,[j.msg.bmp]); }catch(e){ poolStop(true); return; }
+  }
+}
+// bir süre iş gelmezse yardımcılar kapatılır, bellek boşalır
+function poolRest(){ clearTimeout(pool.timer); pool.timer=setTimeout(()=>{ if(!pool.jobs.size&&!pool.queue.length) poolStop(false); },20000); }
+const canPool=()=>!pool.off&&typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function';
+async function poolRun(img,msg){
+  const bmp=await createImageBitmap(img);
+  return new Promise((ok,no)=>{ clearTimeout(pool.timer); pool.queue.push({msg:{...msg,bmp,id:++pool.next},ok,no}); poolPump(); if(pool.off) poolStop(true); });
+}
+// işlenmiş sayfayı döndürür (yardımcıda, olmazsa burada)
+// o.jpg verilirse ve sayfada çizim yoksa tuval yerine hazır JPEG döner: {jpg,w,h}
+async function pageCanvas(img,it,o){
+  if(canPool()) try{
+    const jpg=o.jpg&&!(it.marks&&it.marks.length)?o.jpg:0;
+    const r=await poolRun(img,{type:'page',it:{crop:it.crop,rot:it.rot||0},o:{maxW:o.maxW,hq:o.hq,filter:o.filter,fingers:$('fingers').checked,jpg}});
+    if(r.jpg) return {jpg:r.jpg,w:r.w,h:r.h};
+    const {out}=r;
+    const cv=document.createElement('canvas'); cv.width=out.width; cv.height=out.height; cv.getContext('2d').drawImage(out,0,0); out.close();
+    return drawMarks(cv,it.marks);
+  }catch(e){}
+  return processPage(img,it,o);
+}
+// dizideki işleri en çok "width" tanesi aynı anda yürüyecek şekilde, sonuçları sırayla verir
+async function inOrder(count,work,use){
+  const width=canPool()?POOL_SIZE+1:1, running=[]; let next=0;
+  for(let i=0;i<count;i++){
+    while(next<count&&next<i+width){ const p=work(next); p.catch(()=>{}); running[next++]=p; }
+    let value=null, error=null; try{ value=await running[i]; }catch(e){ error=e||new Error('iş'); }
+    running[i]=null; await use(i,value,error);
+  }
+}
+const thumbOpts=()=>({hq:$('hq').checked,filter:$('filter').value,fingers:$('fingers').checked});
+function setThumb(it,cv){ it.thumb=cv; it.th=cv.toDataURL('image/jpeg',.82); return cv; }
+// yeni eklenen görüntü: kırpma, netlik ve önizleme
+async function newItem(file){
+  const img=await loadSmall(file);
+  try{
+    if(canPool()) try{
+      const r=await poolRun(img,{type:'add',o:thumbOpts()});
+      const it={file,crop:r.crop,found:r.found,rot:0,marks:[],blur:r.blur,blurKey:JSON.stringify(r.crop)};
+      const cv=document.createElement('canvas'); cv.width=r.th.width; cv.height=r.th.height; cv.getContext('2d').drawImage(r.th,0,0); r.th.close();
+      setThumb(it,cv); return it;
+    }catch(e){}
+    const c=autoCrop(img), it={file,crop:c||[0,0,1,1],found:!!c&&!c.unsure,rot:0,marks:[]}; it.thumb=makeThumb(img,it); return it;
+  }finally{ drop(img); }
+}
+// var olan sayfanın önizlemesini yeniden çizer
+async function freshThumb(it){
+  const img=await loadSmall(it.file);
+  try{
+    const key=JSON.stringify(it.crop); if(it.blurKey!==key){ it.blur=blurOf(img,it); it.blurKey=key; }
+    setThumb(it,await pageCanvas(img,it,{...thumbOpts(),maxW:360}));
+  }finally{ drop(img); }
+}
 function makeThumb(img,it){
   const key=JSON.stringify(it.crop); if(it.blurKey!==key){ it.blur=blurOf(img,it); it.blurKey=key; }
   const cv=processPage(img,it,{maxW:360,hq:$('hq').checked,filter:$('filter').value});
@@ -1954,7 +2066,8 @@ const thumbFrom=url=>new Promise((ok,no)=>{ const img=new Image(); img.onload=()
 async function rethumb(){
   if(!items.length) return;
   busy=true; render(); say('Önizlemeler güncelleniyor…'); let failed=0;
-  for(let i=0;i<items.length;i++){ const it=items[i]; say('Önizlemeler güncelleniyor: '+(i+1)+' / '+items.length); try{ const img=await loadSmall(it.file); it.thumb=makeThumb(img,it); drop(img); }catch(e){ failed++; } await sleep(); }
+  const list=items.slice();
+  await inOrder(list.length,i=>freshThumb(list[i]),async(i,v,err)=>{ if(err) failed++; say('Önizlemeler güncelleniyor: '+Math.min(i+1,list.length)+' / '+list.length); await sleep(); });
   busy=false; say(failed?failed+' önizleme güncellenemedi.':items.length+' görüntü hazır.'); render();
 }
 $('filter').onchange=$('hq').onchange=rethumb;
@@ -2001,9 +2114,13 @@ async function buildScanPages(o,title){
   const pages=[], two=o.layout==='two';
   if(o.cover) pages.push(coverPage(title,items.length+' sayfa',two,o.quality));
   let sheet=null, no=0;
-  for(let i=0;i<items.length;i++){
-    say('PDF hazırlanıyor: '+(i+1)+' / '+items.length); await sleep();
-    const photo=await load(items[i].file), cv=processPage(photo,items[i],{maxW:o.quality.w,hq:o.hq,filter:o.filter}); photo.removeAttribute('src');
+  say('PDF hazırlanıyor: 1 / '+items.length); await sleep();
+  const render_=async i=>{ const photo=await load(items[i].file);
+    const direct=!two&&o.layout!=='a4'&&!o.nums;
+    try{ return await pageCanvas(photo,items[i],{maxW:o.quality.w,hq:o.hq,filter:o.filter,jpg:direct?o.quality.q:0}); } finally{ photo.removeAttribute('src'); } };
+  await inOrder(items.length,render_,async(i,cv,err)=>{
+    if(err) throw err;
+    if(cv.jpg){ pages.push(cv); say('PDF hazırlanıyor: '+Math.min(i+2,items.length)+' / '+items.length); return; }
     if(two){
       if(!sheet) sheet=sheetCanvas(A4H,A4W,Math.min(2800,o.quality.w*1.4)/A4H);
       const slot=i%2, half=A4H/2;
@@ -2018,7 +2135,8 @@ async function buildScanPages(o,title){
       s.g.drawImage(cv,0,0,A4W,ih); pageNo(s.g,++no,A4W/2,ih+15); pages.push(finishSheet(s.cv,A4W,ih+22,o.quality.q));
     } else pages.push({jpg:canvasJpg(cv,o.quality.q),w:cv.width,h:cv.height});
     cv.width=cv.height=1;
-  }
+    say('PDF hazırlanıyor: '+Math.min(i+2,items.length)+' / '+items.length); await sleep();
+  });
   return pages;
 }
 $('make').onclick=async()=>{
