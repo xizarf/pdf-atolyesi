@@ -589,6 +589,7 @@ section>header h1{color:var(--fg)}
 <button id="bktop" type="button" class="glass">Yedekle veya geri yükle</button>
 <input id="asearch" class="field" type="search" placeholder="Dosya ara" aria-label="Dosya ara" autocomplete="off" hidden>
 <p id="acount" class="hint"></p>
+<p id="akeep" class="hint"></p>
 <ul id="alist"></ul>
 <p id="astatus" class="hint" role="status"></p>
 <p class="hint">Tarayıcı verilerini silersen arşiv de silinir. Önemli dosyaları Dosyalar uygulamasına da kaydet.</p>
@@ -2930,23 +2931,82 @@ let shelf=[], shelfSeq=0;
 const shelfKeys=new WeakMap(); // aynı PDF yeniden kaydedilirse ikinci kopya oluşmaz
 const asay=t=>{ $('astatus').textContent=t; };
 const mb=n=>n<104858?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1).replace('.',',')+' MB';
+// Arşivin kendi depo bağlantısı vardır: telefon uygulamayı arka plana alınca bağlantı kopabilir, o zaman yeniden açılır.
+let arsCon=null;
+function arsOpen(){
+  if(!arsCon){
+    const mine=arsCon=openDb().then(db=>{ db.onclose=()=>{ if(arsCon===mine) arsCon=null; }; return db; });
+    mine.catch(()=>{ if(arsCon===mine) arsCon=null; });
+  }
+  return arsCon;
+}
+async function arsKv(mode,fn){
+  for(let turn=0;;turn++){
+    const con=arsOpen();
+    try{
+      const db=await con;
+      return await within(new Promise((ok,no)=>{
+        // strict: kayıt gerçekten diske yazılmadan "tamam" denmez
+        const t=db.transaction('defter',mode,{durability:'strict'}), r=fn(t.objectStore('defter'));
+        t.oncomplete=()=>ok(r&&r.result); t.onerror=t.onabort=()=>no(t.error||new Error('kayıt yarıda kaldı'));
+      }),20000,'arşiv');
+    }catch(e){
+      if(arsCon===con){ arsCon=null; con.then(db=>db.close(),()=>{}); }
+      if(turn||(e&&e.name==='QuotaExceededError')) throw e;
+      await new Promise(r=>setTimeout(r,300));
+    }
+  }
+}
+// Listede yalnızca bilgiler ('ars:'), PDF'in kendisi ayrı anahtarda ham bayt olarak durur ('veri:').
+// Safari'de depoya konan dosya nesneleri sonradan okunamaz hâle gelebiliyor, ham bayt gelmiyor.
+const ARS=()=>IDBKeyRange.bound('ars:','ars:\uffff'), VERI=()=>IDBKeyRange.bound('veri:','veri:\uffff');
+const arsPut=(rec,bytes)=>arsKv('readwrite',s=>{ s.put(bytes,'veri:'+rec.key); s.put({...rec,size:bytes.byteLength},rec.key); });
+async function shelfBlob(f){
+  const bytes=await arsKv('readonly',s=>s.get('veri:'+f.key)); if(!bytes) throw new Error('dosya bulunamadı');
+  return new Blob([bytes],{type:'application/pdf'});
+}
+// tarayıcıdan, yer azalınca bu verileri silmemesi istenir (kabul etmek zorunda değil)
+async function shelfKeep(){
+  let kept=null;
+  try{ kept=await navigator.storage.persisted()||await navigator.storage.persist(); }catch(e){}
+  const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  const apple=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  $('akeep').textContent=app||!shelf.length?'':apple?'Arşivin kalıcı olması için siteyi Ana Ekrana ekle: Paylaş, sonra Ana Ekrana Ekle. Safari, bir süre açılmayan sitelerin kayıtlarını silebilir. Ana ekrandaki uygulamanın arşivi ayrıdır; buradakileri yedekle taşıyabilirsin.'
+    :kept===false?'Yer azalırsa tarayıcı arşivi silebilir. Düzenli yedek al.':'';
+}
 async function archive(name,blob,kind){
   try{
-    await bookReady; if(!bookDb) return false;
     let key=shelfKeys.get(blob);
     if(!key){ key='ars:'+Date.now()+'-'+(++shelfSeq); shelfKeys.set(blob,key); }
-    await within(kv(s=>s.put({key,name,kind,date:Date.now(),blob},key)),20000,'arşiv');
-    // tarayıcıdan, yer azalınca bu verileri silmemesi istenir (kabul etmek zorunda değil)
-    if(navigator.storage&&navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-    await shelfLoad(); return true;
+    await arsPut({key,name,kind,date:Date.now()},await blob.arrayBuffer());
+    shelfLoad().then(shelfKeep); return true;
   }catch(e){ return false; }
 }
 const archived=ok=>ok?' Bir kopyası Arşiv sekmesinde.':' Arşive eklenemedi, dosyayı mutlaka kaydet.';
-async function shelfLoad(){
-  await bookReady;
-  if(!bookDb){ asay('Bu tarayıcı dosya saklayamıyor.'); return; }
-  try{ shelf=(await kv(s=>s.getAll(IDBKeyRange.bound('ars:','ars:￿')))).sort((a,b)=>b.date-a.date||b.key.localeCompare(a.key)); shelfRender(); }
-  catch(e){ asay('Arşiv okunamadı. Sayfayı yenile.'); }
+let shelfChain=Promise.resolve(), shelfOk=false; const shelfBad=new Set();
+function shelfLoad(){ return shelfChain=shelfChain.then(shelfRead); }
+async function shelfRead(){
+  try{
+    const keys=await arsKv('readonly',s=>s.getAllKeys(ARS())), data=new Set(await arsKv('readonly',s=>s.getAllKeys(VERI()))), list=[];
+    // kayıtlar tek tek okunur: biri bozuksa diğerleri yine görünür
+    for(const key of keys){
+      let rec=null;
+      try{ rec=await arsKv('readonly',s=>s.get(key)); if(!rec) continue; }
+      catch(e){ list.push({key,name:'Okunamayan dosya',kind:'',date:+key.slice(4).split('-')[0]||0,size:0,bad:true}); continue; }
+      const {blob,...f}=rec;
+      if(blob&&!data.has('veri:'+key)&&!shelfBad.has(key)){ // eski biçimdeki kayıt yenisine çevrilir
+        try{
+          const bytes=await within(blob.arrayBuffer(),20000,'arşiv');
+          await arsKv('readwrite',s=>{ const r=s.get(key); r.onsuccess=()=>{ if(!r.result) return; const {blob:_,...now}=r.result; s.put(bytes,'veri:'+key); s.put({...now,size:bytes.byteLength},key); }; });
+          data.add('veri:'+key); f.size=bytes.byteLength;
+        }catch(e){ shelfBad.add(key); }
+      }
+      list.push({...f,size:f.size||(blob&&blob.size)||0,bad:!data.has('veri:'+key)});
+    }
+    shelf=list.sort((a,b)=>b.date-a.date||b.key.localeCompare(a.key));
+    if(!shelfOk||$('astatus').textContent.startsWith('Arşiv okunamadı')) asay('');
+    shelfOk=true; shelfRender();
+  }catch(e){ asay('Arşiv okunamadı. Dosyaların silinmiş olması gerekmez; Arşiv sekmesine tekrar dokun.'); shelfRender(); }
 }
 function shelfRender(){
   homeSoon();
@@ -2956,35 +3016,37 @@ function shelfRender(){
     const li=document.createElement('li'); li.className='item';
     const title=document.createElement('b'); title.textContent=f.name;
     const info=document.createElement('div'); info.className='meta';
-    info.textContent=[f.kind,new Date(f.date).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}),mb(f.blob.size)].join(' · ');
+    info.textContent=[f.kind,new Date(f.date).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}),f.bad?'dosya okunamıyor':mb(f.size)].filter(Boolean).join(' · ');
     const row=document.createElement('div'); row.className='row';
     const act=(t,label,fn)=>{ const b=document.createElement('button'); b.textContent=t; b.setAttribute('aria-label',label+': '+f.name); b.onclick=()=>fn(b); row.appendChild(b); return b; };
     act('Aç / Kaydet','Aç veya kaydet',async()=>{
       if(!downloads){ asay('Bu görünümde dosya kaydedilemiyor.'); return; }
-      try{ await downloads.save({filename:f.name,data:f.blob}); asay('Kaydetme ekranına gönderildi.'); }
+      try{ await downloads.save({filename:f.name,data:await shelfBlob(f)}); asay('Kaydetme ekranına gönderildi.'); }
       catch(e){ asay(e&&e.code==='declined'?'Kaydetme iptal edildi.':'Dosya açılamadı: '+((e&&(e.message||e.code))||'bilinmeyen hata')); }
-    }).disabled=!downloads;
+    }).disabled=!downloads||f.bad;
     act('Adını değiştir','Adını değiştir',()=>{
       const form=document.createElement('div'); form.className='addrow';
       const input=document.createElement('input'); input.className='field'; input.maxLength=80; input.value=f.name.replace(/\.pdf$/i,''); input.setAttribute('aria-label','Yeni ad');
       const ok=document.createElement('button'); ok.className='soft'; ok.textContent='Tamam';
-      ok.onclick=async()=>{ try{ const name=cleanName(input.value,f.name.replace(/\.pdf$/i,'')); await kv(s=>s.put({...f,name},f.key)); await shelfLoad(); asay('Ad değiştirildi.'); }catch(e){ asay('Ad değiştirilemedi.'); } };
+      ok.onclick=async()=>{ try{ const name=cleanName(input.value,f.name.replace(/\.pdf$/i,'')); await arsKv('readwrite',s=>{ const r=s.get(f.key); r.onsuccess=()=>{ if(r.result) s.put({...r.result,name},f.key); }; }); await shelfLoad(); asay('Ad değiştirildi.'); }catch(e){ asay('Ad değiştirilemedi.'); } };
       input.onkeydown=e=>{ if(e.key==='Enter') ok.click(); };
       form.append(input,ok); title.replaceWith(form); input.focus();
     });
     act('Sil','Sil',async b=>{
       if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Emin misin?'; setTimeout(()=>{ delete b.dataset.sure; b.textContent='Sil'; },3000); return; }
-      try{ await kv(s=>s.delete(f.key)); await shelfLoad(); asay('Dosya arşivden silindi.'); }catch(e){ asay('Dosya silinemedi.'); }
+      try{ await arsKv('readwrite',s=>{ s.delete('veri:'+f.key); s.delete(f.key); }); await shelfLoad(); asay('Dosya arşivden silindi.'); }catch(e){ asay('Dosya silinemedi.'); }
     });
     li.append(title,info,row); list.appendChild(li);
   }
   $('asearch').hidden=!shelf.length;
-  $('acount').textContent=!shelf.length?'Henüz PDF yok. Uygulamada oluşturduğun PDF\'ler buraya eklenir.'
-    :!vis.length?'Aramaya uyan dosya yok.':shelf.length+' PDF · toplam '+mb(shelf.reduce((a,f)=>a+f.blob.size,0));
+  $('acount').textContent=!shelfOk?'Arşiv açılıyor…':!shelf.length?'Henüz PDF yok. Uygulamada oluşturduğun PDF\'ler buraya eklenir.'
+    :!vis.length?'Aramaya uyan dosya yok.':shelf.length+' PDF · toplam '+mb(shelf.reduce((a,f)=>a+f.size,0));
 }
 $('asearch').oninput=shelfRender;
 $('tab7').addEventListener('click',shelfLoad);
-dl.then(shelfRender); shelfLoad();
+dl.then(shelfRender); shelfLoad().then(shelfKeep);
+// uygulamaya geri dönünce liste tazelenir
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!$('panel7').hidden) shelfLoad(); });
 
 // ================= Yedekle ve geri yükle =================
 const ksay=t=>{ $('bkstatus').textContent=t; };
@@ -2993,19 +3055,20 @@ function backupInfo(){
   $('bklast').textContent=track.backup?'Son yedek: '+new Date(track.backup).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):'Henüz yedek almadın.';
 }
 function backupSizes(){
-  const n=shelf.reduce((a,f)=>a+f.blob.size,0);
+  const n=shelf.reduce((a,f)=>a+f.size,0);
   $('bkfilesl').textContent='Arşivdeki PDF\'leri de ekle'+(shelf.length?' ('+shelf.length+' PDF, yaklaşık '+mb(n*1.34)+')':'');
 }
 function backupLock(on){ backupBusy=on; $('bksave').disabled=on||!downloads; $('bkopen').disabled=$('bkdo').disabled=on; }
 const to64=blob=>new Promise((ok,no)=>{ const r=new FileReader(); r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1)); r.onerror=()=>no(r.error); r.readAsDataURL(blob); });
 async function makeBackup(withFiles){
-  await bookReady; await writing; await trackChain; if(withFiles) await shelfLoad();
+  await bookReady; await writing; await trackChain; if(withFiles){ await shelfLoad(); if(!shelfOk) throw new Error('arşiv okunamadı, tekrar dene'); }
   const sorular=book.map(q=>({data:q.data,marks:q.marks,w:q.w,h:q.h,ders:q.ders||'',konu:q.konu||'',r:q.r||null}));
   // parça parça yazılır: büyük arşivde tek dev metin oluşmaz
   const parts=['{"app":"pdf-atolyesi","v":1,"date":'+Date.now()+',"sorular":',JSON.stringify(sorular),',"takip":',JSON.stringify(track),',"arsiv":['];
-  if(withFiles) for(let i=0;i<shelf.length;i++){
-    const f=shelf[i]; ksay('Yedek hazırlanıyor: '+(i+1)+' / '+shelf.length);
-    parts.push((i?',':'')+JSON.stringify({key:f.key,name:f.name,kind:f.kind,date:f.date,data:await to64(f.blob)}));
+  const files=withFiles?shelf.filter(f=>!f.bad):[];
+  for(let i=0;i<files.length;i++){
+    const f=files[i]; ksay('Yedek hazırlanıyor: '+(i+1)+' / '+files.length);
+    parts.push((i?',':'')+JSON.stringify({key:f.key,name:f.name,kind:f.kind,date:f.date,data:await to64(await shelfBlob(f))}));
   }
   parts.push(']}');
   return new Blob(parts,{type:'application/json'});
@@ -3077,13 +3140,14 @@ async function applyBackup(d){
   }
   await persist(); if(!bookSaved) throw new Error('cihazda yer kalmamış olabilir');
   if(d.takip){ mergeTrack(d.takip); saveTrack(); await trackChain; }
-  const keys=new Set(await kv(s=>s.getAllKeys(IDBKeyRange.bound('ars:','ars:￿'))));
+  await shelfLoad(); if(!shelfOk) throw new Error('arşiv okunamadı');
+  const keys=new Set(shelf.filter(f=>!f.bad).map(f=>f.key));
   for(let i=0;i<d.arsiv.length;i++){
     const a=d.arsiv[i]; if(keys.has(a.key)) continue;
     ksay('PDF\'ler geri yükleniyor: '+(i+1)+' / '+d.arsiv.length);
     const bin=atob(a.data), bytes=new Uint8Array(bin.length); for(let j=0;j<bin.length;j++) bytes[j]=bin.charCodeAt(j);
-    const rec={key:a.key,name:cleanName(text(a.name,120),'dosya'),kind:text(a.kind,40),date:num01(a.date)?a.date:Date.now(),blob:new Blob([bytes],{type:'application/pdf'})};
-    await kv(s=>s.put(rec,rec.key)); keys.add(a.key); f++;
+    const rec={key:a.key,name:cleanName(text(a.name,120),'dosya'),kind:text(a.kind,40),date:num01(a.date)?a.date:Date.now()};
+    await arsPut(rec,bytes.buffer); keys.add(a.key); f++;
   }
   if(book.length) bsay('Defterde '+book.length+' soru var.');
   brender(); trackAll(); await shelfLoad();
@@ -3250,8 +3314,8 @@ async function storageRender(){
   const parts=[];
   if(bookDb){
     await writing; await trackChain;
-    const files=await kv(s=>s.getAll(IDBKeyRange.bound('ars:','ars:￿'))), imgs=await kv(s=>s.getAll(IDBKeyRange.bound('img:','img:￿')));
-    parts.push(['Arşiv ('+files.length+' PDF)',files.reduce((a,f)=>a+f.blob.size,0)]);
+    await shelfLoad(); const files=shelf, imgs=await kv(s=>s.getAll(IDBKeyRange.bound('img:','img:￿')));
+    parts.push(['Arşiv ('+files.length+' PDF)',files.reduce((a,f)=>a+f.size,0)]);
     parts.push(['Yanlış defteri ('+book.length+' soru)',book.reduce((a,q)=>a+q.data.length,0)]);
     parts.push(['Yarım kalan tarama ('+imgs.length+' görüntü)',imgs.reduce((a,f)=>a+(f.size||0),0)]);
     parts.push(['Takip ve kartlar',new Blob([JSON.stringify(track)]).size]);
@@ -3291,7 +3355,7 @@ function homeRender(){
     const st=streakNow(); $('hgoall').textContent=st?'bugün · '+st+' gün seri':'bugün çalıştığın süre';
   }
   const due=book.filter(isDue).length;
-  $('hbook').textContent=due||book.length; $('hbookl').textContent=due?'tekrar bekleyen soru':'defterdeki soru'; $('hshelf').textContent=shelf.length;
+  $('hbook').textContent=due||book.length; $('hbookl').textContent=due?'tekrar bekleyen soru':'defterdeki soru'; $('hshelf').textContent=shelfOk?shelf.length:'–';
   if(trackReady){ const today=track.plan[weekDay()]; planList($('hplan'),weekDay(),false); $('hplanempty').hidden=!!today.length; $('hplant').textContent='Bugünün programı: '+WDAYS[weekDay()]; }
   $('hscan').textContent=items.length?'Kaldığın yere dön ('+items.length+' sayfa)':'Sayfa tara';
 }
