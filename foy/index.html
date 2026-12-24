@@ -75,6 +75,7 @@ select option{color:#000;background:#fff}
 #years b{font-size:22px}#years span{flex:1;min-width:0;font-size:13px;color:var(--mut)}#years i{font-style:normal;font-size:19px}
 .hint a{color:var(--fg)}
 .wipe{width:100%;margin-top:14px;padding:14px}
+.tags.one{grid-template-columns:1fr!important}
 .tags{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.tags select,.tags input.field{font-size:16px;padding:9px 10px;border-radius:14px;min-width:0}
 .stag{max-width:640px;margin:0 auto 10px}
 .line input.field.date{width:170px;min-width:0;font-size:16px;padding:10px 8px;-webkit-appearance:none;appearance:none}
@@ -371,7 +372,7 @@ section>header h1{color:var(--fg)}
 #badges li.got{background:var(--acc);border-color:var(--acc)}
 .dock.glass{background:var(--glass);box-shadow:0 12px 30px var(--shade)}
 .dock{border-radius:20px}
-#years a{border-radius:14px}
+#years a{border-radius:14px}#years .meb{grid-column:1/-1}
 .cam{border-radius:14px}
 .meta.warn{color:var(--warn)}
 @media (hover:hover){.bento button:hover,.today button:hover{filter:none;background:var(--tint)}.bento .ink:hover{background:var(--acc);filter:brightness(1.12)}}
@@ -393,6 +394,7 @@ section>header h1{color:var(--fg)}
 <button data-go="6"><b id="hgoal">–</b><span id="hgoall">bugün çalıştığın süre</span></button>
 <button data-go="3"><b id="hbook">0</b><span id="hbookl">defterdeki soru</span></button>
 <button data-go="7"><b id="hshelf">0</b><span>arşivdeki PDF</span></button></div></div>
+<div id="hbackup" class="plan glass" hidden><h2>Yedek zamanı</h2><p id="hbackupt"></p><button class="soft" id="hbackupgo">Yedek al</button><button class="soft" id="hbackupno">3 gün sonra hatırlat</button></div>
 <div class="plan glass"><h2 id="hplant">Bugünün programı</h2><p id="hplanempty">Bugün için ders eklenmemiş.</p><ul id="hplan" class="checks"></ul><button class="soft" data-go="6">Haftalık programı düzenle</button></div>
 <h2 class="tools-title">Ne yapmak istiyorsun?</h2>
 <div class="bento">
@@ -588,6 +590,7 @@ section>header h1{color:var(--fg)}
 <header><h1>PDF'lerin.<span>Elinin altında.</span></h1><p>Burada oluşturduğun PDF'ler yalnızca bu cihazın tarayıcısında saklanır. Hiçbir yere yüklenmez.</p></header>
 <button id="bktop" type="button" class="glass">Yedekle veya geri yükle</button>
 <input id="asearch" class="field" type="search" placeholder="Dosya ara" aria-label="Dosya ara" autocomplete="off" hidden>
+<div id="afilter" class="opts glass" hidden><span>Klasör</span><select id="afolder" aria-label="Klasör süzgeci"><option value="*">Tümü</option></select></div>
 <p id="acount" class="hint"></p>
 <p id="akeep" class="hint"></p>
 <ul id="alist"></ul>
@@ -605,8 +608,9 @@ section>header h1{color:var(--fg)}
 </section>
 
 <section id="panel5" hidden>
-<header><h1>Çıkmış sorular.<span>Resmi kaynaktan.</span></h1><p>Bağlantılar ÖSYM'nin kendi sayfalarını açar. İnternet gerekir.</p></header>
+<header><h1>Çıkmış sorular.<span>Resmi kaynaktan.</span></h1><p>Bağlantılar ÖSYM'nin ve MEB'in kendi sayfalarını açar. İnternet gerekir.</p></header>
 <ul id="years">
+<li class="meb"><a class="glass" href="https://ogmmateryal.eba.gov.tr/yks-cikmis-soru-kitaplari" target="_blank" rel="noopener"><b>MEB</b><span>YKS çıkmış soru kitapları · OGM Materyal</span><i aria-hidden="true">↗</i></a></li>
 <li><a class="glass" href="https://www.osym.gov.tr/2026yks-tyt-ayt-ve-ydt-temel-soru-kitapciklari-ve-cevap-anahtarlari" target="_blank" rel="noopener"><b>2026</b><span>TYT · AYT · YDT ve cevap anahtarları</span><i aria-hidden="true">↗</i></a></li>
 <li><a class="glass" href="https://www.osym.gov.tr/2025yks-tyt-ayt-ve-ydt-temel-soru-kitapciklari-ve-cevap-anahtarlari" target="_blank" rel="noopener"><b>2025</b><span>TYT · AYT · YDT ve cevap anahtarları</span><i aria-hidden="true">↗</i></a></li>
 <li><a class="glass" href="https://www.osym.gov.tr/2024yks-tyt-ayt-ve-ydt-temel-soru-kitapciklari-ve-cevap-anahtarlari" target="_blank" rel="noopener"><b>2024</b><span>TYT · AYT · YDT ve cevap anahtarları</span><i aria-hidden="true">↗</i></a></li>
@@ -2619,7 +2623,7 @@ const TOPICS={
 'AYT Felsefe Grubu':'Felsefe|Mantık|Psikoloji|Sosyoloji',
 'AYT Din Kültürü':'Dünya ve Ahiret|Kur\'an\'da Bazı Kavramlar|İnançla İlgili Meseleler|İslam ve Bilim|Anadolu\'da İslam'};
 const SUBJECTS=['Türkçe','Matematik','Geometri','Fizik','Kimya','Biyoloji','Edebiyat','Tarih','Coğrafya','Felsefe','Din Kültürü','Yabancı Dil','Diğer'];
-let track={exam:'2027-06-19',goal:100,days:{},mgoal:360,mins:{},rest:-1,prefs:[],cards:[],lists:{},done:{},plan:[[],[],[],[],[],[],[]],backup:0}, trackChain=Promise.resolve(), trackReady=false;
+let track={exam:'2027-06-19',goal:100,days:{},mgoal:360,mins:{},rest:-1,prefs:[],cards:[],lists:{},done:{},plan:[[],[],[],[],[],[],[]],backup:0,backupWait:0}, trackChain=Promise.resolve(), trackReady=false;
 const topicsOf=k=>track.lists[k]||TOPICS[k].split('|');
 const dayKey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const dayNo=s=>{ const [y,m,d]=s.split('-').map(Number); return Date.UTC(y,m-1,d)/864e5; };
@@ -2978,7 +2982,8 @@ async function archive(name,blob,kind){
   try{
     let key=shelfKeys.get(blob);
     if(!key){ key='ars:'+Date.now()+'-'+(++shelfSeq); shelfKeys.set(blob,key); }
-    await arsPut({key,name,kind,date:Date.now()},await blob.arrayBuffer());
+    const old=shelf.find(f=>f.key===key); // yeniden kaydedilen PDF klasöründe kalır
+    await arsPut({key,name,kind,date:Date.now(),...(old&&old.klasor?{klasor:old.klasor}:{})},await blob.arrayBuffer());
     shelfLoad().then(shelfKeep); return true;
   }catch(e){ return false; }
 }
@@ -3008,10 +3013,29 @@ async function shelfRead(){
     shelfOk=true; shelfRender();
   }catch(e){ asay('Arşiv okunamadı. Dosyaların silinmiş olması gerekmez; Arşiv sekmesine tekrar dokun.'); shelfRender(); }
 }
+// klasörler: dersler hazır gelir, kullanıcı kendi klasörünü de ekleyebilir. '*' tümü, '' klasörsüz
+const folderName=v=>String(v||'').replace(/\s+/g,' ').trim().slice(0,30);
+const folders=()=>[...new Set([...SUBJECTS,...shelf.map(f=>f.klasor||'').filter(Boolean)])];
+async function folderSet(f,v){
+  let name=folderName(v); const low=t=>t.toLocaleLowerCase('tr');
+  if(name==='*') name='';
+  name=folders().find(x=>low(x)===low(name))||name;
+  try{ await arsKv('readwrite',s=>{ const r=s.get(f.key); r.onsuccess=()=>{ if(r.result) s.put({...r.result,klasor:name},f.key); }; });
+    await shelfLoad(); asay(name?'“'+f.name+'” '+name+' klasörüne taşındı.':'“'+f.name+'” klasörden çıkarıldı.'); }
+  catch(e){ asay('Klasör değiştirilemedi.'); shelfRender(); }
+}
+function folderFilter(){
+  const el=$('afolder'), now=el.value, n={}; for(const f of shelf) n[f.klasor||'']=(n[f.klasor||'']||0)+1;
+  el.textContent=''; el.add(new Option('Tümü ('+shelf.length+')','*'));
+  for(const k of Object.keys(n).filter(Boolean).sort((a,b)=>a.localeCompare(b,'tr'))) el.add(new Option(k+' ('+n[k]+')',k));
+  if(n['']) el.add(new Option('Klasörsüz ('+n['']+')',''));
+  el.value=[...el.options].some(o=>o.value===now)?now:'*';
+  $('afilter').hidden=!shelf.some(f=>f.klasor);
+}
 function shelfRender(){
-  homeSoon();
+  homeSoon(); folderFilter();
   const q=$('asearch').value.trim().toLocaleLowerCase('tr'), list=$('alist'); list.textContent='';
-  const vis=shelf.filter(f=>f.name.toLocaleLowerCase('tr').includes(q));
+  const at=$('afolder').value, vis=shelf.filter(f=>f.name.toLocaleLowerCase('tr').includes(q)&&(at==='*'||(f.klasor||'')===at));
   for(const f of vis){
     const li=document.createElement('li'); li.className='item';
     const title=document.createElement('b'); title.textContent=f.name;
@@ -3036,13 +3060,26 @@ function shelfRender(){
       if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Emin misin?'; setTimeout(()=>{ delete b.dataset.sure; b.textContent='Sil'; },3000); return; }
       try{ await arsKv('readwrite',s=>{ s.delete('veri:'+f.key); s.delete(f.key); }); await shelfLoad(); asay('Dosya arşivden silindi.'); }catch(e){ asay('Dosya silinemedi.'); }
     });
-    li.append(title,info,row); list.appendChild(li);
+    const tags=document.createElement('div'); tags.className='tags one';
+    const sel=document.createElement('select'); sel.setAttribute('aria-label','Klasör: '+f.name); sel.add(new Option('Klasör seç',''));
+    for(const k of folders()) sel.add(new Option(k,k)); sel.add(new Option('Yeni klasör…','*')); sel.value=f.klasor||''; if(f.klasor) sel.options[0].text='Klasörden çıkar';
+    sel.onchange=()=>{
+      if(sel.value!=='*') return folderSet(f,sel.value);
+      const form=document.createElement('div'); form.className='addrow';
+      const input=document.createElement('input'); input.className='field'; input.maxLength=30; input.placeholder='Klasör adı'; input.setAttribute('aria-label','Yeni klasör adı');
+      const ok=document.createElement('button'); ok.className='soft'; ok.textContent='Tamam';
+      ok.onclick=()=>folderName(input.value)?folderSet(f,input.value):shelfRender();
+      input.onkeydown=e=>{ if(e.key==='Enter') ok.click(); };
+      form.append(input,ok); tags.replaceWith(form); input.focus();
+    };
+    tags.append(sel);
+    li.append(title,info,tags,row); list.appendChild(li);
   }
   $('asearch').hidden=!shelf.length;
   $('acount').textContent=!shelfOk?'Arşiv açılıyor…':!shelf.length?'Henüz PDF yok. Uygulamada oluşturduğun PDF\'ler buraya eklenir.'
-    :!vis.length?'Aramaya uyan dosya yok.':shelf.length+' PDF · toplam '+mb(shelf.reduce((a,f)=>a+f.size,0));
+    :!vis.length?'Aramaya uyan dosya yok.':vis.length+' PDF · toplam '+mb(vis.reduce((a,f)=>a+f.size,0));
 }
-$('asearch').oninput=shelfRender;
+$('asearch').oninput=$('afolder').onchange=shelfRender;
 $('tab7').addEventListener('click',shelfLoad);
 dl.then(shelfRender); shelfLoad().then(shelfKeep);
 // uygulamaya geri dönünce liste tazelenir
@@ -3051,7 +3088,17 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!$('pane
 // ================= Yedekle ve geri yükle =================
 const ksay=t=>{ $('bkstatus').textContent=t; };
 let backupBusy=false, incoming=null;
+const DAY_MS=86400000;
+// hiç yedek yoksa 3 kayıttan sonra, varsa 14 günde bir ana sayfada hatırlatır
+function backupDue(){
+  const n=shelf.length+book.length+track.cards.length, now=Date.now();
+  if(!trackReady||!shelfOk||!n||now<(track.backupWait||0)) return '';
+  if(!track.backup) return n>=3?'Henüz yedek almadın. Telefonuna bir şey olursa PDF’lerin, yanlış defterin ve kartların kaybolur.':'';
+  const days=Math.floor((now-track.backup)/DAY_MS);
+  return days>=14?'Son yedeğinin üzerinden '+days+' gün geçti. Yenisini alırsan son eklediklerin de güvende olur.':'';
+}
 function backupInfo(){
+  homeSoon();
   $('bklast').textContent=track.backup?'Son yedek: '+new Date(track.backup).toLocaleDateString('tr-TR',{day:'numeric',month:'long',year:'numeric'}):'Henüz yedek almadın.';
 }
 function backupSizes(){
@@ -3068,7 +3115,7 @@ async function makeBackup(withFiles){
   const files=withFiles?shelf.filter(f=>!f.bad):[];
   for(let i=0;i<files.length;i++){
     const f=files[i]; ksay('Yedek hazırlanıyor: '+(i+1)+' / '+files.length);
-    parts.push((i?',':'')+JSON.stringify({key:f.key,name:f.name,kind:f.kind,date:f.date,data:await to64(await shelfBlob(f))}));
+    parts.push((i?',':'')+JSON.stringify({key:f.key,name:f.name,kind:f.kind,date:f.date,klasor:f.klasor||'',data:await to64(await shelfBlob(f))}));
   }
   parts.push(']}');
   return new Blob(parts,{type:'application/json'});
@@ -3146,7 +3193,7 @@ async function applyBackup(d){
     const a=d.arsiv[i]; if(keys.has(a.key)) continue;
     ksay('PDF\'ler geri yükleniyor: '+(i+1)+' / '+d.arsiv.length);
     const bin=atob(a.data), bytes=new Uint8Array(bin.length); for(let j=0;j<bin.length;j++) bytes[j]=bin.charCodeAt(j);
-    const rec={key:a.key,name:cleanName(text(a.name,120),'dosya'),kind:text(a.kind,40),date:num01(a.date)?a.date:Date.now()};
+    const rec={key:a.key,name:cleanName(text(a.name,120),'dosya'),kind:text(a.kind,40),date:num01(a.date)?a.date:Date.now(),klasor:folderName(text(a.klasor,30))};
     await arsPut(rec,bytes.buffer); keys.add(a.key); f++;
   }
   if(book.length) bsay('Defterde '+book.length+' soru var.');
@@ -3346,7 +3393,10 @@ const fold=t=>t.toLocaleLowerCase('tr').replace(/[’']/g,'');
 $('hsearch').oninput=()=>{ const q=fold($('hsearch').value.trim()); let n=0; for(const d of $('helps').children){ const hit=fold(d.textContent).includes(q); d.hidden=!hit; if(hit) n++; } $('hnone').hidden=!!n; };
 
 // ================= Ana sayfa =================
+$('hbackupgo').onclick=()=>{ $('tab7').click(); $('backup').scrollIntoView({block:'start'}); };
+$('hbackupno').onclick=()=>{ track.backupWait=Date.now()+3*DAY_MS; saveTrack(); homeRender(); };
 function homeRender(){
+  const due_=backupDue(); $('hbackup').hidden=!due_; $('hbackupt').textContent=due_;
   if(trackReady){
     const n=track.exam?dayNo(track.exam)-dayNo(dayKey()):-1;
     $('hdays').textContent=n>0?n:n===0?'Bugün':'–';
