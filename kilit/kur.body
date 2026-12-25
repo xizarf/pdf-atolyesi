@@ -8,12 +8,13 @@
 <label class="goster"><input id="goster" type="checkbox">Şifreyi göster</label>
 <small>Şifreni unutursan geri getirilemez. Güçlü şifre öner düğmesini kullanıp iPhone’daki Parolalar uygulamasına kaydetmeni öneririm.</small>
 <button type="button" id="oner" class="soft">Güçlü şifre öner</button>
-<button id="yap">Kilit kodunu oluştur</button>
+<label class="goster" style="margin-top:16px"><input id="kaydettim" type="checkbox">Şifremi kaydettim</label>
+<button id="yap">Hesap kodunu oluştur</button>
 </form>
 <div class="kutu" id="sonuc" hidden>
-<label>Kilit kodu<textarea id="kod" readonly></textarea></label>
+<label>Hesap kodu<textarea id="kod" readonly></textarea></label>
 <button type="button" id="kopya">Kodu kopyala</button>
-<small style="margin-top:14px">Bu kodu sohbete yapıştır. İçinde şifren yazmaz; yine de şifreni asla sohbete yazma.</small>
+<small style="margin-top:14px">Bu kodu Claude sohbetine yapıştır. Site güncellenince yeni hesabın açılır. İçinde şifren yazmaz; yine de şifreni asla sohbete yazma.</small>
 </div>
 <p id="durum" role="status"></p>
 </main>

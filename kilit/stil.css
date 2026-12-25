@@ -29,3 +29,5 @@ button,a.dugme{border-radius:12px;background:var(--ink);border-color:var(--ink);
 button.soft{background:transparent;color:var(--ink);border-color:var(--ink)}
 .goster input{accent-color:var(--ink)}
 :focus-visible{outline-color:var(--ink)}
+.alt{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 24px;margin:14px 0 0}.alt a{color:var(--ink);font-weight:600;padding:12px 4px}
+ol{margin:0 0 14px;padding-left:22px}li{margin-bottom:6px}details h1{margin-top:10px}

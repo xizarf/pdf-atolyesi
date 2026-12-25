@@ -1,6 +1,14 @@
-<h1>Kilit zaten kurulu.</h1>
-<p>Siteye girmek için aşağıdaki düğmeyi kullan.</p>
+<div id="secim">
+<h1>Hesabın var mı?</h1>
+<p>Kullanıcı adını ve şifreni biliyorsan giriş yap.</p>
 <a class="dugme" href="./">Giriş yap</a>
-<details>
-<summary>Şifremi değiştirmek veya yeni kilit kurmak istiyorum</summary>
-<p style="margin-top:14px">Burada yeni kod oluşturmak sitedeki şifreni <b>değiştirmez</b>. Yeni kod sohbete gönderilip yayınlanana kadar eski şifren geçerlidir. Kayıtlı eski şifrenin üzerine yazma.</p>
+</div>
+<details id="yeni">
+<summary>Şifremi unuttum veya yeni hesap oluştur</summary>
+<h1>Yeni hesap.</h1>
+<ol>
+<li>Yeni bir kullanıcı adı ve şifre belirle.</li>
+<li>Şifreni kaydet, sonra hesap kodunu oluştur.</li>
+<li>Kodu Claude sohbetine yapıştır. Site güncellenince yeni bilgilerinle girersin.</li>
+</ol>
+<p>Yeni hesap eskisinin yerine geçer. Bu cihazdaki sayfaların, notların ve arşivin silinmez.</p>

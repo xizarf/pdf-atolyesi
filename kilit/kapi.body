@@ -11,4 +11,5 @@
 <button id="gir">Giriş yap</button>
 </form>
 <p id="durum" role="status"></p>
+<p class="alt"><a href="kur.html#yeni">Şifremi unuttum</a><a href="kur.html#yeni">Yeni hesap oluştur</a></p>
 </main>

@@ -16,13 +16,16 @@ function oner(){
   while(s.length<20){ const b=crypto.getRandomValues(new Uint8Array(1))[0]; if(b<sinir) s+=harf[b%harf.length]; }
   return s.match(/.{5}/g).join('-');
 }
+// giriş ekranındaki "Şifremi unuttum" ve "Yeni hesap oluştur" doğrudan formu açar
+const yeni=$('yeni'), ac=()=>{ if(yeni&&location.hash==='#yeni'){ yeni.open=true; $('secim').hidden=true; } };
+ac(); addEventListener('hashchange',ac);
 $('goster').onchange=()=>{ for(const i of ['s1','s2']) $(i).type=$('goster').checked?'text':'password'; };
-$('oner').onclick=()=>{ const s=oner(); $('s1').value=$('s2').value=s; $('goster').checked=true; $('goster').onchange(); durum('Şifre hazır. Şimdi Parolalar uygulamasına veya kâğıda kaydet.'); };
+$('oner').onclick=()=>{ const s=oner(); $('s1').value=$('s2').value=s; $('kaydettim').checked=false; $('goster').checked=true; $('goster').onchange(); durum('Şifre hazır. Şimdi Parolalar uygulamasına veya kâğıda kaydet.'); };
 $('form').onsubmit=async e=>{
   e.preventDefault();
-  const ad=$('ad').value, s=$('s1').value, sorun=kural(ad,s)||(s!==$('s2').value?'İki şifre aynı değil.':'');
+  const ad=$('ad').value, s=$('s1').value, sorun=kural(ad,s)||(s!==$('s2').value?'İki şifre aynı değil.':'')||(!$('kaydettim').checked?'Önce şifreni Parolalar uygulamasına veya kâğıda kaydet, sonra “Şifremi kaydettim”i işaretle.':'');
   if(sorun){ durum(sorun); return; }
-  $('yap').disabled=true; durum('Kilit hazırlanıyor, birkaç saniye sürebilir…');
+  $('yap').disabled=true; durum('Hesap hazırlanıyor, birkaç saniye sürebilir…');
   try{
     const cift=await crypto.subtle.generateKey(EGRI,true,['deriveBits']);
     const ozel=await crypto.subtle.exportKey('pkcs8',cift.privateKey), acik=new Uint8Array(await crypto.subtle.exportKey('raw',cift.publicKey));
@@ -32,8 +35,8 @@ $('form').onsubmit=async e=>{
     const kilit={v:1,tur:TUR,tuz:b64(tuz),iv:b64(iv),ozel:b64(sakli),acik:b64(acik)};
     await ozelAnahtar(kilit,ad,s); // kendi kendini dener
     $('kod').value='PDFA-KILIT:'+btoa(JSON.stringify(kilit));
-    $('sonuc').hidden=false; durum('Kilit kodu hazır.'); $('sonuc').scrollIntoView({behavior:'smooth'});
-  }catch(err){ durum('Kilit oluşturulamadı. Tarayıcını güncelleyip tekrar dene.'); }
+    $('sonuc').hidden=false; durum('Hesap kodu hazır. Kopyalayıp sohbete yapıştır.'); $('sonuc').scrollIntoView({behavior:'smooth'});
+  }catch(err){ durum('Hesap oluşturulamadı. Tarayıcını güncelleyip tekrar dene.'); }
   $('yap').disabled=false;
 };
 $('kopya').onclick=async()=>{ try{ await navigator.clipboard.writeText($('kod').value); durum('Kod kopyalandı.'); }catch(e){ $('kod').select(); durum('Kodu seçtim, elle kopyala.'); } };

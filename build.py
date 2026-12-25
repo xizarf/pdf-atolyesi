@@ -115,7 +115,7 @@ if os.path.exists(os.environ.get('KILIT','kilit.txt')):
     # kilit kuruluyken bu sayfaya gelen çoğunlukla giriş arıyordur: form kapalı durur
     bas,son=kur_govde.index('<h1>'),kur_govde.index('<form ')
     kur_govde=(kur_govde[:bas]+open('kilit/kurulu.body').read()+kur_govde[son:]).replace('<p id="durum" role="status"></p>','<p id="durum" role="status"></p>\n</details>')
-open('site/kur.html','w').write(kural_koy(kilit_sayfasi('Kilit kurma · PDF Atölyesi',kur_govde,kur_kod),[kur_kod]))
+open('site/kur.html','w').write(kural_koy(kilit_sayfasi('Hesap · PDF Atölyesi',kur_govde,kur_kod),[kur_kod]))
 
 # Çevrimdışı kullanım (yalnızca bağımsız sitede)
 import json, hashlib
